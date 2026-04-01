@@ -196,11 +196,6 @@ def api_messages():
     conn.close()
     return jsonify(list(reversed(msgs)))
 
-@app.route('/snake')
-@login_required
-def snake():
-    return render_template('snake.html')
-
 @app.route('/api/send', methods=['POST'])
 @login_required
 @approved_required
@@ -417,7 +412,10 @@ def admin_clear_old(days):
     log_action(f"CLEAR_MSGS_{days}D", f"{deleted} deleted")
     flash(f'Deleted {deleted} messages older than {days} days.', 'success')
     return redirect(url_for('admin'))
-
+@app.route('/snake')
+@login_required
+def snake():
+    return render_template('snake.html')
 if __name__ == '__main__':
     setup_db()
     app.run(debug=True)
