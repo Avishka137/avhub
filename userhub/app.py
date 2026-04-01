@@ -15,7 +15,7 @@ app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # 5MB max
 
 ADMIN_EMAIL    = 'admin@avhub.com'
-ADMIN_PASSWORD = 'Admin@1234'
+ADMIN_PASSWORD = 'Av@251153@'
 ADMIN_NAME     = 'Administrator'
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -195,6 +195,11 @@ def api_messages():
     msgs = [dict(r) for r in c.fetchall()]
     conn.close()
     return jsonify(list(reversed(msgs)))
+
+@app.route('/snake')
+@login_required
+def snake():
+    return render_template('snake.html')
 
 @app.route('/api/send', methods=['POST'])
 @login_required
