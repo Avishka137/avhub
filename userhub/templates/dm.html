@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ other_name }} — UserHub{% endblock %}
+{% block page_icon %}💌{% endblock %}
+{% block page_name %}{{ other_name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+.dm-wrapper { display:flex; flex-direction:column; height:calc(100vh - 60px); }
+.dm-header {
+  padding: 0.85rem 1.5rem;
+  background: var(--white); border-bottom: 1px solid var(--gray-200);
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+}
+#dm-box {
+  flex: 1; overflow-y: auto;
+  padding: 1.25rem 1.5rem;
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--gray-50);
+}
+.bubble-wrap { display:flex; align-items:flex-end; gap:8px; max-width:640px; }
+.bubble-wrap.me { flex-direction:row-reverse; margin-left:auto; }
+.bubble-wrap.other { margin-right:auto; }
+.bubble {
+  padding: 10px 14px; border-radius: 18px;
+  font-size: 0.9rem; line-height: 1.45;
+  max-width: 420px; word-break: break-word;
+}
+.bubble.me {
+  background: linear-gradient(135deg, var(--cyan), #0284c7);
+  color: #fff; border-bottom-right-radius: 4px;
+  box-shadow: 0 2px 8px rgba(6,182,212,0.3);
+}
+.bubble.other {
+  background: var(--white); color: var(--gray-900);
+  border: 1px solid var(--gray-200); border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.bubble .meta { font-size: 0.68rem; opacity: 0.65; margin-top: 4px; }
+.dm-input-bar {
+  padding: 0.9rem 1.25rem; background: var(--white);
+  border-top: 1px solid var(--gray-200);
+  display: flex; gap: 10px; align-items: center; flex-shrink: 0;
+}
+.dm-input {
+  flex: 1; padding: 11px 18px;
+  background: var(--gray-50); border: 1.5px solid var(--gray-200);
+  border-radius: 24px; color: var(--gray-900);
+  font-family: inherit; font-size: 0.9rem; outline: none; transition: all 0.15s;
+}
+.dm-input:focus { border-color: var(--cyan); background: var(--white); box-shadow: 0 0 0 3px rgba(6,182,212,0.12); }
+.dm-send-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--cyan), #0284c7);
+  color: #fff; border: none; cursor: pointer; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px rgba(6,182,212,0.35); transition: all 0.15s; flex-shrink: 0;
+}
+.dm-send-btn:hover { transform: scale(1.05); }
+.dm-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--cyan), #0284c7);
+  color: #fff; font-weight: 700; font-size: 0.72rem;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dm-wrapper">
+  <div class="dm-header">
+    <a href="/inbox" class="btn btn-ghost btn-sm">←</a>
+    <div class="dm-avatar">{{ other_name[0].upper() }}</div>
+    <div>
+      <div style="font-weight:700;font-size:0.95rem;">{{ other_name }}</div>
+      <div style="font-size:0.75rem;color:var(--gray-400);">{{ other_email }}</div>
+    </div>
+  </div>
+
+  <div id="dm-box">
+    {% if messages %}
+      {% for m in messages %}
+      <div class="bubble-wrap {% if m.sender_email == session.user_email %}me{% endif %}">
+        {% if m.sender_email != session.user_email %}
+          <div class="dm-avatar">{{ other_name[0].upper() }}</div>
+        {% endif %}
+        <div class="bubble {% if m.sender_email == session.user_email %}me{% else %}other{% endif %}">
+          <div>{{ m.message }}</div>
+          <div class="meta">{{ m.timestamp[11:16] if m.timestamp else '' }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div style="text-align:center;color:var(--gray-400);margin:auto;padding:3rem 0;font-size:0.9rem;">
+        👋<br><br>Start your conversation with <strong>{{ other_name }}</strong>
+      </div>
+    {% endif %}
+  </div>
+
+  <form method="POST" action="/dm/{{ other_email }}/send" class="dm-input-bar">
+    <input type="text" name="message" class="dm-input" placeholder="Write a private message…" autocomplete="off" maxlength="500" autofocus>
+    <button type="submit" class="dm-send-btn">➤</button>
+  </form>
+</div>
+<script>
+  const box = document.getElementById('dm-box');
+  box.scrollTop = box.scrollHeight;
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Profile — UserHub{% endblock %}
+{% block page_icon %}👤{% endblock %}
+{% block page_name %}My Profile{% endblock %}
+
+{% block content %}
+<div class="page-content" style="max-width:740px;">
+
+  <!-- Profile hero -->
+  <div style="background:linear-gradient(135deg,var(--blue-900),var(--blue-700));border-radius:20px;padding:2rem;margin-bottom:1.5rem;position:relative;overflow:hidden;">
+    <div style="position:absolute;top:-30px;right:-30px;width:180px;height:180px;background:rgba(255,255,255,0.04);border-radius:50%;"></div>
+    <div style="position:relative;z-index:1;display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;">
+      <div class="avatar avatar-xl" style="border:3px solid rgba(255,255,255,0.2);box-shadow:0 4px 20px rgba(0,0,0,0.3);">
+        {% if user.profile_pic %}
+          <img src="/static/uploads/{{ user.profile_pic }}" alt="Profile pic">
+        {% else %}
+          {{ user.name[0].upper() }}
+        {% endif %}
+      </div>
+      <div style="flex:1;">
+        <h2 style="font-size:1.6rem;font-weight:800;color:#fff;letter-spacing:-0.02em;">{{ user.name }}</h2>
+        <p style="color:var(--blue-200);font-size:0.875rem;margin-top:3px;">{{ user.email }}</p>
+        {% if user.phone %}<p style="color:var(--blue-200);font-size:0.875rem;margin-top:2px;">📱 {{ user.phone }}</p>{% endif %}
+        <p style="color:var(--blue-300);font-size:0.78rem;margin-top:6px;">Member since {{ user.created_at[:10] if user.created_at else '—' }}</p>
+        {% if user.bio %}<p style="color:var(--blue-100);font-size:0.875rem;margin-top:8px;line-height:1.5;">{{ user.bio }}</p>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:1.5rem;align-items:start;">
+    <!-- Left col -->
+    <div style="display:flex;flex-direction:column;gap:1rem;">
+      <!-- Profile picture -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📷 Profile Picture</div>
+        </div>
+        <form method="POST" enctype="multipart/form-data">
+          <input type="hidden" name="action" value="pic">
+          <div style="margin-bottom:0.75rem;">
+            <input type="file" name="profile_pic" accept="image/*" class="form-control" style="padding:8px;">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;">💾 Save Photo</button>
+        </form>
+      </div>
+
+      <!-- Bio -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">✍️ Bio</div>
+        </div>
+        <form method="POST">
+          <input type="hidden" name="action" value="bio">
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <textarea name="bio" class="form-control" rows="4" placeholder="Tell the community about yourself...">{{ user.bio or '' }}</textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;">Save Bio</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Right col - Timeline -->
+    <div class="card" style="height:fit-content;">
+      <div class="card-header">
+        <div class="card-title">📝 Timeline</div>
+      </div>
+      <form method="POST" style="margin-bottom:1rem;">
+        <input type="hidden" name="action" value="post">
+        <div style="display:flex;gap:8px;">
+          <input type="text" name="post_text" class="form-control" placeholder="Share something…" maxlength="300" style="flex:1;">
+          <button type="submit" class="btn btn-primary btn-sm" style="flex-shrink:0;">Post</button>
+        </div>
+      </form>
+
+      {% if posts %}
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;">
+          {% for post in posts %}
+          <div style="padding:11px 13px;background:var(--gray-50);border-radius:10px;border:1px solid var(--gray-200);">
+            <p style="font-size:0.875rem;color:var(--gray-800);line-height:1.5;">{{ post.post_text }}</p>
+            <p style="font-size:0.72rem;color:var(--gray-400);margin-top:5px;">{{ post.timestamp[:16] if post.timestamp else '' }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="text-align:center;padding:2rem 0;color:var(--gray-400);">
+          <div style="font-size:2rem;margin-bottom:0.5rem;">📝</div>
+          <div style="font-size:0.875rem;">No posts yet — share your first thought!</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

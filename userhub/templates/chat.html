@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block title %}Chat — UserHub{% endblock %}
+{% block page_icon %}💬{% endblock %}
+{% block page_name %}Chat Room{% endblock %}
+
+{% block extra_head %}
+<style>
+.chat-wrapper {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 60px);
+  background: var(--gray-50);
+}
+.chat-header {
+  padding: 0.85rem 1.5rem;
+  background: var(--white);
+  border-bottom: 1px solid var(--gray-200);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+}
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green);
+  display: inline-block; margin-right: 6px;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; } 50% { opacity: 0.4; }
+}
+#chat-box {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--gray-50);
+}
+.bubble-wrap { display: flex; align-items: flex-end; gap: 8px; max-width: 680px; }
+.bubble-wrap.me { flex-direction: row-reverse; margin-left: auto; }
+.bubble-wrap.other { margin-right: auto; }
+.bubble {
+  padding: 10px 14px; border-radius: 18px;
+  font-size: 0.9rem; line-height: 1.45; position: relative;
+  max-width: 480px; word-break: break-word;
+}
+.bubble.me {
+  background: linear-gradient(135deg, var(--blue-500), var(--blue-600));
+  color: #fff; border-bottom-right-radius: 4px;
+  box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+}
+.bubble.other {
+  background: var(--white); color: var(--gray-900);
+  border: 1px solid var(--gray-200);
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.bubble .sender { font-size: 0.7rem; font-weight: 700; color: var(--blue-400); margin-bottom: 3px; }
+.bubble.me .sender { display: none; }
+.bubble .meta   { font-size: 0.68rem; opacity: 0.65; margin-top: 4px; }
+.del-btn {
+  background: none; border: none; cursor: pointer;
+  color: rgba(255,77,109,0.5); font-size: 0.7rem; padding: 2px 4px;
+  position: absolute; top: 4px; right: 4px;
+  opacity: 0; transition: opacity 0.15s;
+}
+.bubble:hover .del-btn { opacity: 1; }
+.chat-input-bar {
+  padding: 0.9rem 1.25rem;
+  background: var(--white);
+  border-top: 1px solid var(--gray-200);
+  display: flex; gap: 10px; align-items: center;
+  flex-shrink: 0;
+}
+.chat-input {
+  flex: 1; padding: 11px 18px;
+  background: var(--gray-50); border: 1.5px solid var(--gray-200);
+  border-radius: 24px; color: var(--gray-900);
+  font-family: inherit; font-size: 0.9rem; outline: none;
+  transition: all 0.15s;
+}
+.chat-input:focus { border-color: var(--blue-400); background: var(--white); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.send-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue-500), var(--blue-600));
+  color: #fff; border: none; cursor: pointer; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px rgba(37,99,235,0.3); transition: all 0.15s; flex-shrink: 0;
+}
+.send-btn:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(37,99,235,0.4); }
+.clear-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: var(--gray-100); color: var(--red); border: 1.5px solid var(--gray-200);
+  cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s; flex-shrink: 0;
+}
+.clear-btn:hover { background: var(--red); color: #fff; border-color: var(--red); }
+.chat-avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  color: #fff; font-weight: 700; font-size: 0.75rem;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.day-divider {
+  text-align: center; font-size: 0.72rem; color: var(--gray-400);
+  font-weight: 600; margin: 0.5rem 0;
+  display: flex; align-items: center; gap: 10px;
+}
+.day-divider::before, .day-divider::after {
+  content: ''; flex: 1; height: 1px; background: var(--gray-200);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="chat-wrapper">
+  <div class="chat-header">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:40px;height:40px;background:linear-gradient(135deg,var(--blue-500),var(--blue-700));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">💬</div>
+      <div>
+        <div style="font-weight:700;font-size:0.95rem;">Chat Room</div>
+        <div style="font-size:0.75rem;color:var(--gray-400);display:flex;align-items:center;gap:4px;">
+          <span class="live-dot"></span> Live
+        </div>
+      </div>
+    </div>
+    <a href="/" class="btn btn-ghost btn-sm">← Back</a>
+  </div>
+
+  <div id="chat-box">
+    <div class="day-divider">Today</div>
+  </div>
+
+  <div class="chat-input-bar">
+    <input class="chat-input" type="text" id="msg-input" placeholder="Type a message and press Enter…" autocomplete="off" maxlength="500">
+    <button class="send-btn" onclick="sendMessage()" title="Send">➤</button>
+    {% if session.is_admin %}
+    <button class="clear-btn" onclick="clearAll()" title="Clear all messages">🗑</button>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+const ME = "{{ session.user_name }}";
+const IS_ADMIN = {{ 'true' if session.is_admin else 'false' }};
+let lastHash = null;
+let isSending = false;
+
+const input = document.getElementById('msg-input');
+input.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+
+function avatarColor(name) {
+  const colors = ['#2563eb','#0891b2','#059669','#d97706','#dc2626','#7c3aed','#db2777'];
+  let h = 0;
+  for (let c of name) h = (h * 31 + c.charCodeAt(0)) % colors.length;
+  return colors[h];
+}
+function initials(name) { return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
+function nowTime() {
+  const d = new Date();
+  return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+}
+
+function makeBubble(m) {
+  const isMe = m.user_name === ME;
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble-wrap ' + (isMe ? 'me' : 'other');
+
+  if (!isMe) {
+    const av = document.createElement('div');
+    av.className = 'chat-avatar';
+    av.style.background = avatarColor(m.user_name);
+    av.textContent = initials(m.user_name);
+    wrap.appendChild(av);
+  }
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + (isMe ? 'me' : 'other');
+
+  if (!isMe) {
+    const sender = document.createElement('div');
+    sender.className = 'sender';
+    sender.textContent = m.user_name;
+    bubble.appendChild(sender);
+  }
+
+  const text = document.createElement('div');
+  text.textContent = m.message;
+  bubble.appendChild(text);
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.textContent = m.timestamp ? m.timestamp.slice(11,16) : nowTime();
+  bubble.appendChild(meta);
+
+  if (IS_ADMIN && m.id) {
+    const del = document.createElement('button');
+    del.className = 'del-btn'; del.textContent = '✕';
+    del.onclick = () => deleteMsg(m.id);
+    bubble.appendChild(del);
+  }
+
+  wrap.appendChild(bubble);
+  return wrap;
+}
+
+function renderMessages(msgs) {
+  const box = document.getElementById('chat-box');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.innerHTML = '<div class="day-divider">Today</div>';
+
+  if (!msgs.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'text-align:center;color:var(--gray-400);margin:auto;font-size:0.9rem;padding:3rem 0;';
+    empty.innerHTML = '💬<br><br>No messages yet<br><span style="font-size:0.8rem;">Be the first to say hello!</span>';
+    box.appendChild(empty);
+    return;
+  }
+  msgs.forEach(m => box.appendChild(makeBubble(m)));
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+async function loadMessages() {
+  if (isSending) return;
+  try {
+    const r = await fetch('/api/messages');
+    const msgs = await r.json();
+    const h = JSON.stringify(msgs.map(m => m.message + m.timestamp));
+    if (h === lastHash) return;
+    lastHash = h;
+    renderMessages(msgs);
+  } catch(e) {}
+}
+
+async function sendMessage() {
+  const msg = input.value.trim();
+  if (!msg) return;
+  input.value = '';
+  isSending = true;
+
+  const box = document.getElementById('chat-box');
+  const placeholder = box.querySelector('[data-placeholder]');
+  if (placeholder) placeholder.remove();
+  box.appendChild(makeBubble({ user_name: ME, message: msg, timestamp: null, id: null }));
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    await fetch('/api/send', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({message: msg})
+    });
+  } catch(e) {}
+
+  isSending = false;
+  lastHash = null;
+  await loadMessages();
+}
+
+async function deleteMsg(id) {
+  if (!confirm('Delete this message?')) return;
+  await fetch('/api/delete_message/'+id, {method:'POST'});
+  lastHash = null; loadMessages();
+}
+async function clearAll() {
+  if (!confirm('Delete ALL messages? This cannot be undone.')) return;
+  await fetch('/api/clear_messages', {method:'POST'});
+  lastHash = null; loadMessages();
+}
+
+loadMessages();
+setInterval(loadMessages, 3000);
+</script>
+{% endblock %}

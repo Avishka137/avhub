@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}UserHub — Connect & Share{% endblock %}
+{% block page_icon %}🏠{% endblock %}
+{% block page_name %}Home{% endblock %}
+
+{% block content %}
+{% if session.user_email %}
+<!-- Logged in home -->
+<div class="page-content">
+  <!-- Hero welcome -->
+  <div style="background:linear-gradient(135deg,var(--blue-900) 0%,var(--blue-700) 100%);border-radius:20px;padding:2.5rem;margin-bottom:1.5rem;position:relative;overflow:hidden;">
+    <div style="position:absolute;top:-40px;right:-40px;width:220px;height:220px;background:rgba(255,255,255,0.04);border-radius:50%;"></div>
+    <div style="position:absolute;bottom:-60px;right:80px;width:150px;height:150px;background:rgba(255,255,255,0.03);border-radius:50%;"></div>
+    <div style="position:relative;z-index:1;">
+      <div style="font-size:0.8rem;font-weight:600;color:var(--blue-300);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:0.5rem;">Welcome back</div>
+      <h1 style="font-size:2rem;font-weight:900;color:#fff;letter-spacing:-0.03em;margin-bottom:0.4rem;">
+        {{ session.user_name }}
+        {% if session.is_admin %}<span style="font-size:1rem;background:rgba(255,255,255,0.15);padding:3px 10px;border-radius:20px;margin-left:8px;vertical-align:middle;">👑 Admin</span>{% endif %}
+      </h1>
+      <p style="color:var(--blue-200);font-size:0.95rem;">Ready to connect with your community?</p>
+      <div style="margin-top:1.5rem;display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/chat"    class="btn btn-primary" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.2);backdrop-filter:blur(4px);">💬 Open Chat</a>
+        <a href="/inbox"   class="btn btn-ghost"   style="background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.15);">📬 Inbox</a>
+        <a href="/profile" class="btn btn-ghost"   style="background:rgba(255,255,255,0.08);color:#fff;border:1px solid rgba(255,255,255,0.15);">👤 Profile</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick access cards -->
+  <div class="grid-3" style="margin-bottom:1.5rem;">
+    <a href="/chat" style="text-decoration:none;">
+      <div class="card" style="cursor:pointer;transition:all 0.2s;border:2px solid transparent;" onmouseover="this.style.borderColor='var(--blue-300)';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='transparent';this.style.transform='none'">
+        <div style="width:48px;height:48px;background:var(--blue-50);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;margin-bottom:0.75rem;">💬</div>
+        <div style="font-weight:700;font-size:0.95rem;color:var(--gray-900);margin-bottom:4px;">Chat Room</div>
+        <div style="font-size:0.8rem;color:var(--gray-400);">Live community messages</div>
+      </div>
+    </a>
+    <a href="/inbox" style="text-decoration:none;">
+      <div class="card" style="cursor:pointer;transition:all 0.2s;border:2px solid transparent;" onmouseover="this.style.borderColor='var(--blue-300)';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='transparent';this.style.transform='none'">
+        <div style="width:48px;height:48px;background:#ecfeff;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;margin-bottom:0.75rem;">📬</div>
+        <div style="font-weight:700;font-size:0.95rem;color:var(--gray-900);margin-bottom:4px;">Inbox</div>
+        <div style="font-size:0.8rem;color:var(--gray-400);">Private conversations</div>
+      </div>
+    </a>
+    <a href="/profile" style="text-decoration:none;">
+      <div class="card" style="cursor:pointer;transition:all 0.2s;border:2px solid transparent;" onmouseover="this.style.borderColor='var(--blue-300)';this.style.transform='translateY(-2px)'" onmouseout="this.style.borderColor='transparent';this.style.transform='none'">
+        <div style="width:48px;height:48px;background:#ecfdf5;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;margin-bottom:0.75rem;">👤</div>
+        <div style="font-weight:700;font-size:0.95rem;color:var(--gray-900);margin-bottom:4px;">My Profile</div>
+        <div style="font-size:0.8rem;color:var(--gray-400);">Bio, photo & timeline</div>
+      </div>
+    </a>
+  </div>
+</div>
+
+{% else %}
+<!-- Logged out landing -->
+<div style="min-height:calc(100vh - 60px);display:flex;align-items:center;justify-content:center;padding:2rem;">
+  <div style="max-width:600px;width:100%;text-align:center;">
+    <div style="width:80px;height:80px;background:linear-gradient(135deg,var(--blue-500),var(--cyan));border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;margin:0 auto 1.5rem;box-shadow:0 8px 32px rgba(37,99,235,0.3);">🌐</div>
+    <h1 style="font-size:2.8rem;font-weight:900;letter-spacing:-0.04em;color:var(--gray-900);margin-bottom:0.75rem;">
+      Welcome to <span style="color:var(--blue-500);">UserHub</span>
+    </h1>
+    <p style="color:var(--gray-500);font-size:1.1rem;margin-bottom:2.5rem;line-height:1.6;">
+      A private community platform with live chat,<br>direct messages and user profiles.
+    </p>
+    <div style="display:flex;gap:1rem;justify-content:center;margin-bottom:3rem;flex-wrap:wrap;">
+      <a href="/register" class="btn btn-primary" style="padding:13px 28px;font-size:1rem;">Get Started →</a>
+      <a href="/login"    class="btn btn-ghost"   style="padding:13px 28px;font-size:1rem;">Sign In</a>
+    </div>
+    <div class="grid-3" style="text-align:left;">
+      <div class="card">
+        <div style="font-size:1.6rem;margin-bottom:0.6rem;">💬</div>
+        <div style="font-weight:700;margin-bottom:4px;">Live Chat</div>
+        <div style="color:var(--gray-400);font-size:0.82rem;line-height:1.5;">Real-time messages with the whole community.</div>
+      </div>
+      <div class="card">
+        <div style="font-size:1.6rem;margin-bottom:0.6rem;">📬</div>
+        <div style="font-weight:700;margin-bottom:4px;">Direct Messages</div>
+        <div style="color:var(--gray-400);font-size:0.82rem;line-height:1.5;">Private one-on-one conversations.</div>
+      </div>
+      <div class="card">
+        <div style="font-size:1.6rem;margin-bottom:0.6rem;">🪪</div>
+        <div style="font-weight:700;margin-bottom:4px;">Profiles</div>
+        <div style="color:var(--gray-400);font-size:0.82rem;line-height:1.5;">Bio, photo upload and personal timeline.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

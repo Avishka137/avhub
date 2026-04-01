@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Admin — UserHub{% endblock %}
+{% block page_icon %}🛡️{% endblock %}
+{% block page_name %}Admin Panel{% endblock %}
+
+{% block content %}
+<div class="page-content">
+
+  <!-- Stats row -->
+  <div class="grid-3" style="margin-bottom:1.75rem;">
+    <div class="stat-card">
+      <div class="stat-icon blue">👥</div>
+      <div>
+        <div class="stat-num">{{ total_users }}</div>
+        <div class="stat-label">Total Users</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon amber">⏳</div>
+      <div>
+        <div class="stat-num" style="color:var(--amber);">{{ pending|length }}</div>
+        <div class="stat-label">Pending Approval</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon cyan">💬</div>
+      <div>
+        <div class="stat-num" style="color:var(--cyan);">{{ msg_count }}</div>
+        <div class="stat-label">Total Messages</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;align-items:start;">
+    <!-- Left -->
+    <div style="display:flex;flex-direction:column;gap:1.25rem;">
+
+      <!-- Pending approvals -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title" style="color:var(--amber);">⏳ Pending Approvals</div>
+          {% if pending %}<span class="badge badge-warning">{{ pending|length }}</span>{% endif %}
+        </div>
+        {% if pending %}
+          {% for u in pending %}
+          <div class="user-row" style="border-color:rgba(245,158,11,0.3);background:#fffbeb;">
+            <div class="avatar" style="background:linear-gradient(135deg,var(--amber),#f97316);">{{ u.name[0].upper() }}</div>
+            <div class="user-row-info">
+              <div class="name">{{ u.name }}</div>
+              <div class="email">{{ u.email }}</div>
+            </div>
+            <div class="user-row-actions">
+              <a href="/admin/approve/{{ u.email }}" class="btn btn-success btn-xs">✅ Approve</a>
+              <a href="/admin/reject/{{ u.email }}"  class="btn btn-danger btn-xs">❌</a>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div style="text-align:center;padding:1.5rem;color:var(--green);">
+            <div style="font-size:1.5rem;margin-bottom:0.5rem;">✅</div>
+            <div style="font-size:0.875rem;font-weight:600;">All clear — no pending approvals</div>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Approved users -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">👥 Approved Users</div>
+          <span class="badge badge-primary">{{ approved|length }}</span>
+        </div>
+        {% if approved %}
+          <div style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:0;">
+            {% for u in approved %}
+            <div class="user-row">
+              <div class="avatar">{{ u.name[0].upper() }}</div>
+              <div class="user-row-info">
+                <div class="name">{{ u.name }}</div>
+                <div class="email">{{ u.email }}</div>
+              </div>
+              <div class="user-row-actions">
+                <a href="/admin/delete/{{ u.email }}" class="btn btn-danger btn-xs"
+                   onclick="return confirm('Delete {{ u.name }}? All their data will be removed.')">🗑 Remove</a>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="color:var(--gray-400);font-size:0.875rem;text-align:center;padding:1rem 0;">No approved users yet.</p>
+        {% endif %}
+      </div>
+
+      <!-- Rejected -->
+      {% if rejected %}
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title" style="color:var(--red);">❌ Rejected Users</div>
+        </div>
+        {% for u in rejected %}
+        <div class="user-row" style="border-color:rgba(239,68,68,0.25);background:#fef2f2;">
+          <div class="avatar" style="background:var(--red);">{{ u.name[0].upper() }}</div>
+          <div class="user-row-info">
+            <div class="name">{{ u.name }}</div>
+            <div class="email">{{ u.email }}</div>
+          </div>
+          <div class="user-row-actions">
+            <a href="/admin/approve/{{ u.email }}" class="btn btn-success btn-xs">Re-approve</a>
+            <a href="/admin/delete/{{ u.email }}"  class="btn btn-danger btn-xs"
+               onclick="return confirm('Permanently delete {{ u.name }}?')">🗑</a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right -->
+    <div style="display:flex;flex-direction:column;gap:1.25rem;">
+
+      <!-- Chat management -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🗑️ Manage Chat</div>
+        </div>
+        <p style="color:var(--gray-500);font-size:0.8rem;margin-bottom:0.75rem;">Delete messages older than:</p>
+        <div style="display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;">
+          <a href="/admin/clear_old/1"  class="btn btn-ghost btn-sm" onclick="return confirm('Delete messages older than 1 day?')">1 Day</a>
+          <a href="/admin/clear_old/7"  class="btn btn-ghost btn-sm" onclick="return confirm('Delete messages older than 7 days?')">7 Days</a>
+          <a href="/admin/clear_old/30" class="btn btn-ghost btn-sm" onclick="return confirm('Delete messages older than 30 days?')">30 Days</a>
+        </div>
+        <form method="POST" action="/api/clear_messages">
+          <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center;"
+                  onclick="return confirm('Delete ALL messages? This cannot be undone!')">
+            🗑️ Delete ALL Messages
+          </button>
+        </form>
+      </div>
+
+      <!-- Admin log -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">📋 Recent Actions</div>
+        </div>
+        {% if logs %}
+          <div style="display:flex;flex-direction:column;gap:5px;max-height:380px;overflow-y:auto;">
+            {% for log in logs %}
+            <div style="font-size:0.78rem;padding:8px 10px;background:var(--gray-50);border-radius:8px;border:1px solid var(--gray-100);display:flex;align-items:center;gap:8px;">
+              <div style="width:6px;height:6px;border-radius:50%;background:var(--blue-400);flex-shrink:0;"></div>
+              <div style="flex:1;min-width:0;">
+                <span style="color:var(--blue-500);font-weight:700;">{{ log.action }}</span>
+                {% if log.target %}<span style="color:var(--gray-500);"> → {{ log.target }}</span>{% endif %}
+              </div>
+              <span style="color:var(--gray-400);flex-shrink:0;">{{ log.timestamp[11:16] if log.timestamp else '' }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="color:var(--gray-400);font-size:0.875rem;text-align:center;padding:1rem 0;">No actions yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
