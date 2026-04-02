@@ -1,6 +1,6 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
-from flask import send_from_directory
-import sqlite3, os, hashlib, shutil
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, Response
+from flask import send_from_directory, stream_with_context
+import sqlite3, os, hashlib, shutil, json, time
 from datetime import datetime
 from functools import wraps
 from werkzeug.utils import secure_filename
@@ -77,7 +77,6 @@ def setup_db():
             timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
         );
     ''')
-    # Seed admin
     c.execute("SELECT id FROM users WHERE email=?", (ADMIN_EMAIL,))
     if not c.fetchone():
         c.execute("INSERT INTO users (name,email,password,phone,is_admin,is_approved) VALUES (?,?,?,?,1,1)",
@@ -156,7 +155,6 @@ def login():
     if request.method == 'POST':
         email = request.form['email'].strip().lower()
         pw    = request.form['password'].strip()
-        # Admin shortcut
         if email == ADMIN_EMAIL and pw == ADMIN_PASSWORD:
             session.update({'user_email': ADMIN_EMAIL, 'user_name': ADMIN_NAME,
                             'is_admin': True, 'is_approved': True})
@@ -191,10 +189,58 @@ def chat():
 @approved_required
 def api_messages():
     conn = get_db(); c = conn.cursor()
-    c.execute("SELECT user_name, user_email, message, timestamp FROM messages ORDER BY timestamp DESC LIMIT 60")
+    c.execute("SELECT id, user_name, user_email, message, timestamp FROM messages ORDER BY timestamp DESC LIMIT 60")
     msgs = [dict(r) for r in c.fetchall()]
     conn.close()
     return jsonify(list(reversed(msgs)))
+
+@app.route('/api/messages/since/<int:last_id>')
+@login_required
+@approved_required
+def api_messages_since(last_id):
+    conn = get_db(); c = conn.cursor()
+    c.execute("SELECT id, user_name, user_email, message, timestamp FROM messages WHERE id > ? ORDER BY id ASC LIMIT 30", (last_id,))
+    msgs = [dict(r) for r in c.fetchall()]
+    conn.close()
+    return jsonify(msgs)
+
+# ── SSE Real-time stream ──────────────────────────────────────────────────────
+@app.route('/api/stream')
+@login_required
+@approved_required
+def stream():
+    def event_stream():
+        try:
+            conn = get_db(); c = conn.cursor()
+            c.execute("SELECT COALESCE(MAX(id),0) as max_id FROM messages")
+            last_id = c.fetchone()['max_id']
+            conn.close()
+        except:
+            last_id = 0
+
+        yield f"data: {json.dumps({'type':'connected'})}\n\n"
+        deadline = time.time() + 28
+
+        while time.time() < deadline:
+            time.sleep(0.7)
+            try:
+                conn = get_db(); c = conn.cursor()
+                c.execute("SELECT id, user_name, user_email, message, timestamp FROM messages WHERE id > ? ORDER BY id ASC LIMIT 20", (last_id,))
+                msgs = [dict(r) for r in c.fetchall()]
+                conn.close()
+                if msgs:
+                    last_id = msgs[-1]['id']
+                    yield f"data: {json.dumps({'type':'messages','msgs':msgs,'last_id':last_id})}\n\n"
+            except:
+                pass
+
+        yield f"data: {json.dumps({'type':'reconnect'})}\n\n"
+
+    resp = Response(stream_with_context(event_stream()), mimetype='text/event-stream')
+    resp.headers['Cache-Control'] = 'no-cache'
+    resp.headers['X-Accel-Buffering'] = 'no'
+    resp.headers['Connection'] = 'keep-alive'
+    return resp
 
 @app.route('/api/send', methods=['POST'])
 @login_required
@@ -205,8 +251,9 @@ def api_send():
     conn = get_db(); c = conn.cursor()
     c.execute("INSERT INTO messages (user_name,user_email,message) VALUES (?,?,?)",
               (session['user_name'], session['user_email'], msg))
+    new_id = c.lastrowid
     conn.commit(); conn.close()
-    return jsonify({'ok': True})
+    return jsonify({'ok': True, 'id': new_id})
 
 @app.route('/api/delete_message/<int:msg_id>', methods=['POST'])
 @login_required
@@ -226,6 +273,37 @@ def api_clear_messages():
     conn.commit(); conn.close()
     log_action("CLEAR_ALL_MESSAGES")
     return jsonify({'ok': True})
+
+# ── DM real-time polling ──────────────────────────────────────────────────────
+@app.route('/api/dm/since/<other_email>/<int:last_id>')
+@login_required
+@approved_required
+def api_dm_since(other_email, last_id):
+    me = session['user_email']
+    conn = get_db(); c = conn.cursor()
+    c.execute("""SELECT id, sender_email, message, timestamp FROM direct_messages
+                 WHERE id > ? AND ((sender_email=? AND receiver_email=?) OR (sender_email=? AND receiver_email=?))
+                 ORDER BY id ASC LIMIT 20""", (last_id, me, other_email, other_email, me))
+    msgs = [dict(r) for r in c.fetchall()]
+    if msgs:
+        c.execute("UPDATE direct_messages SET is_read=1 WHERE sender_email=? AND receiver_email=? AND is_read=0",
+                  (other_email, me))
+        conn.commit()
+    conn.close()
+    return jsonify(msgs)
+
+@app.route('/api/dm/send/<other_email>', methods=['POST'])
+@login_required
+@approved_required
+def api_dm_send(other_email):
+    msg = request.json.get('message','').strip()
+    if not msg: return jsonify({'ok': False})
+    conn = get_db(); c = conn.cursor()
+    c.execute("INSERT INTO direct_messages (sender_email,receiver_email,message) VALUES (?,?,?)",
+              (session['user_email'], other_email, msg))
+    new_id = c.lastrowid
+    conn.commit(); conn.close()
+    return jsonify({'ok': True, 'id': new_id})
 
 # ── Inbox / DMs ───────────────────────────────────────────────────────────────
 @app.route('/inbox')
@@ -259,7 +337,6 @@ def inbox():
         convs.append({'email': other, 'name': other_name,
                       'last_msg': last['message'] if last else '',
                       'unread': unread})
-    # All users to start new conversation
     c.execute("SELECT name, email FROM users WHERE email != ? AND email != ? AND is_approved=1 ORDER BY name",
               (me, ADMIN_EMAIL))
     all_users = [dict(r) for r in c.fetchall()]
@@ -272,14 +349,13 @@ def inbox():
 def dm(other_email):
     me = session['user_email']
     conn = get_db(); c = conn.cursor()
-    # Mark as read
     c.execute("UPDATE direct_messages SET is_read=1 WHERE sender_email=? AND receiver_email=?",
               (other_email, me))
     conn.commit()
     c.execute("SELECT name FROM users WHERE email=?", (other_email,))
     row = c.fetchone()
     other_name = row['name'] if row else other_email
-    c.execute("""SELECT sender_email, message, timestamp FROM direct_messages
+    c.execute("""SELECT id, sender_email, message, timestamp FROM direct_messages
                  WHERE (sender_email=? AND receiver_email=?) OR (sender_email=? AND receiver_email=?)
                  ORDER BY timestamp ASC LIMIT 100""", (me, other_email, other_email, me))
     messages = [dict(r) for r in c.fetchall()]
@@ -336,8 +412,18 @@ def profile():
     user = dict(c.fetchone())
     c.execute("SELECT post_text, timestamp FROM timeline_posts WHERE email=? ORDER BY timestamp DESC", (me,))
     posts = [dict(r) for r in c.fetchall()]
+    c.execute("SELECT COUNT(*) as cnt FROM messages WHERE user_email=?", (me,))
+    msg_count = c.fetchone()['cnt']
+    c.execute("SELECT COUNT(*) as cnt FROM timeline_posts WHERE email=?", (me,))
+    post_count = c.fetchone()['cnt']
     conn.close()
-    return render_template('profile.html', user=user, posts=posts)
+    return render_template('profile.html', user=user, posts=posts, msg_count=msg_count, post_count=post_count)
+
+# ── Snake ─────────────────────────────────────────────────────────────────────
+@app.route('/snake')
+@login_required
+def snake():
+    return render_template('snake.html')
 
 # ── Admin ─────────────────────────────────────────────────────────────────────
 @app.route('/admin')
@@ -352,7 +438,7 @@ def admin():
     c.execute("SELECT * FROM admin_log ORDER BY timestamp DESC LIMIT 20")
     logs = [dict(r) for r in c.fetchall()]
     conn.close()
-    pending = [u for u in users if u['is_approved'] == 0]
+    pending  = [u for u in users if u['is_approved'] == 0]
     approved = [u for u in users if u['is_approved'] == 1]
     rejected = [u for u in users if u['is_approved'] == -1]
     return render_template('admin.html', pending=pending, approved=approved,
@@ -386,7 +472,6 @@ def admin_reject(email):
 @admin_required
 def admin_delete(email):
     conn = get_db(); c = conn.cursor()
-    # Delete profile pic file
     c.execute("SELECT profile_pic FROM profiles WHERE email=?", (email,))
     row = c.fetchone()
     if row and row['profile_pic']:
@@ -412,10 +497,7 @@ def admin_clear_old(days):
     log_action(f"CLEAR_MSGS_{days}D", f"{deleted} deleted")
     flash(f'Deleted {deleted} messages older than {days} days.', 'success')
     return redirect(url_for('admin'))
-@app.route('/snake')
-@login_required
-def snake():
-    return render_template('snake.html')
+
 if __name__ == '__main__':
     setup_db()
-    app.run(debug=True)
+    app.run(debug=True, threaded=True)
