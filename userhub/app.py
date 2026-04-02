@@ -1,5 +1,5 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, Response
-from flask import send_from_directory, stream_with_context
+from flask import send_from_directory
 import sqlite3, os, hashlib, shutil, json, time
 from datetime import datetime
 from functools import wraps
@@ -12,7 +12,7 @@ DB_FILE = 'avhub.db'
 UPLOAD_FOLDER = 'static/uploads'
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # 5MB max
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
 
 ADMIN_EMAIL    = 'admin@avhub.com'
 ADMIN_PASSWORD = 'Av@251153@'
@@ -20,7 +20,7 @@ ADMIN_NAME     = 'Administrator'
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-# ── DB ────────────────────────────────────────────────────────────────────────
+# ── DB ──────────────────────────────────────────────────────────────────────
 def get_db():
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
@@ -83,7 +83,7 @@ def setup_db():
                   (ADMIN_NAME, ADMIN_EMAIL, hash_pw(ADMIN_PASSWORD), '0000000000'))
     conn.commit(); conn.close()
 
-# ── Auth helpers ──────────────────────────────────────────────────────────────
+# ── Auth helpers ─────────────────────────────────────────────────────────────
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
@@ -118,7 +118,7 @@ def log_action(action, target=None):
               (session.get('user_email'), action, target))
     conn.commit(); conn.close()
 
-# ── Routes ────────────────────────────────────────────────────────────────────
+# ── Routes ───────────────────────────────────────────────────────────────────
 @app.route('/')
 def home():
     return render_template('home.html')
@@ -177,7 +177,7 @@ def logout():
     session.clear()
     return redirect(url_for('home'))
 
-# ── Chat ──────────────────────────────────────────────────────────────────────
+# ── Chat ─────────────────────────────────────────────────────────────────────
 @app.route('/chat')
 @login_required
 @approved_required
@@ -194,52 +194,18 @@ def api_messages():
     conn.close()
     return jsonify(list(reversed(msgs)))
 
+# ── Fast polling endpoint (replaces SSE — works on PythonAnywhere) ──────────
 @app.route('/api/messages/since/<int:last_id>')
 @login_required
 @approved_required
 def api_messages_since(last_id):
     conn = get_db(); c = conn.cursor()
-    c.execute("SELECT id, user_name, user_email, message, timestamp FROM messages WHERE id > ? ORDER BY id ASC LIMIT 30", (last_id,))
+    c.execute("""SELECT id, user_name, user_email, message, timestamp
+                 FROM messages WHERE id > ? ORDER BY id ASC LIMIT 30""", (last_id,))
     msgs = [dict(r) for r in c.fetchall()]
     conn.close()
-    return jsonify(msgs)
-
-# ── SSE Real-time stream ──────────────────────────────────────────────────────
-@app.route('/api/stream')
-@login_required
-@approved_required
-def stream():
-    def event_stream():
-        try:
-            conn = get_db(); c = conn.cursor()
-            c.execute("SELECT COALESCE(MAX(id),0) as max_id FROM messages")
-            last_id = c.fetchone()['max_id']
-            conn.close()
-        except:
-            last_id = 0
-
-        yield f"data: {json.dumps({'type':'connected'})}\n\n"
-        deadline = time.time() + 28
-
-        while time.time() < deadline:
-            time.sleep(0.7)
-            try:
-                conn = get_db(); c = conn.cursor()
-                c.execute("SELECT id, user_name, user_email, message, timestamp FROM messages WHERE id > ? ORDER BY id ASC LIMIT 20", (last_id,))
-                msgs = [dict(r) for r in c.fetchall()]
-                conn.close()
-                if msgs:
-                    last_id = msgs[-1]['id']
-                    yield f"data: {json.dumps({'type':'messages','msgs':msgs,'last_id':last_id})}\n\n"
-            except:
-                pass
-
-        yield f"data: {json.dumps({'type':'reconnect'})}\n\n"
-
-    resp = Response(stream_with_context(event_stream()), mimetype='text/event-stream')
-    resp.headers['Cache-Control'] = 'no-cache'
-    resp.headers['X-Accel-Buffering'] = 'no'
-    resp.headers['Connection'] = 'keep-alive'
+    resp = jsonify(msgs)
+    resp.headers['Cache-Control'] = 'no-store'
     return resp
 
 @app.route('/api/send', methods=['POST'])
@@ -274,7 +240,7 @@ def api_clear_messages():
     log_action("CLEAR_ALL_MESSAGES")
     return jsonify({'ok': True})
 
-# ── DM real-time polling ──────────────────────────────────────────────────────
+# ── DM polling ───────────────────────────────────────────────────────────────
 @app.route('/api/dm/since/<other_email>/<int:last_id>')
 @login_required
 @approved_required
@@ -290,7 +256,9 @@ def api_dm_since(other_email, last_id):
                   (other_email, me))
         conn.commit()
     conn.close()
-    return jsonify(msgs)
+    resp = jsonify(msgs)
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 @app.route('/api/dm/send/<other_email>', methods=['POST'])
 @login_required
@@ -304,6 +272,20 @@ def api_dm_send(other_email):
     new_id = c.lastrowid
     conn.commit(); conn.close()
     return jsonify({'ok': True, 'id': new_id})
+
+# ── Inbox unread count (for real-time badge) ─────────────────────────────────
+@app.route('/api/inbox/unread')
+@login_required
+@approved_required
+def api_inbox_unread():
+    me = session['user_email']
+    conn = get_db(); c = conn.cursor()
+    c.execute("SELECT COUNT(*) as cnt FROM direct_messages WHERE receiver_email=? AND is_read=0", (me,))
+    count = c.fetchone()['cnt']
+    conn.close()
+    resp = jsonify({'unread': count})
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
 
 # ── Inbox / DMs ───────────────────────────────────────────────────────────────
 @app.route('/inbox')
@@ -418,6 +400,19 @@ def profile():
     post_count = c.fetchone()['cnt']
     conn.close()
     return render_template('profile.html', user=user, posts=posts, msg_count=msg_count, post_count=post_count)
+
+# ── Members (view all profiles) ───────────────────────────────────────────────
+@app.route('/members')
+@login_required
+@approved_required
+def members():
+    conn = get_db(); c = conn.cursor()
+    c.execute("""SELECT u.name, u.email, u.created_at, p.bio, p.profile_pic
+                 FROM users u LEFT JOIN profiles p ON u.email=p.email
+                 WHERE u.is_approved=1 AND u.email != ? ORDER BY u.name""", (ADMIN_EMAIL,))
+    members_list = [dict(r) for r in c.fetchall()]
+    conn.close()
+    return render_template('members.html', members=members_list)
 
 # ── Snake ─────────────────────────────────────────────────────────────────────
 @app.route('/snake')

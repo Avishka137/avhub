@@ -25,42 +25,66 @@
 
 #chat-box {
   flex: 1; overflow-y: auto; padding: 1.25rem 1.5rem;
-  display: flex; flex-direction: column; gap: 12px;
+  display: flex; flex-direction: column; gap: 10px;
   background: var(--gray-50);
 }
-.bubble-wrap { display: flex; align-items: flex-end; gap: 8px; max-width: 680px;
-  animation: bubbleIn 0.25s ease; }
+.bubble-wrap {
+  display: flex; align-items: flex-end; gap: 8px; max-width: 680px;
+  animation: bubbleIn 0.22s cubic-bezier(.34,1.56,.64,1);
+}
 @keyframes bubbleIn {
-  from { opacity:0; transform: translateY(10px); }
-  to   { opacity:1; transform: translateY(0); }
+  from { opacity:0; transform: translateY(14px) scale(0.97); }
+  to   { opacity:1; transform: translateY(0) scale(1); }
 }
 .bubble-wrap.me { flex-direction: row-reverse; margin-left: auto; }
 .bubble-wrap.other { margin-right: auto; }
+
 .bubble {
   padding: 10px 14px; border-radius: 18px;
   font-size: 0.9rem; line-height: 1.45; position: relative;
   max-width: 480px; word-break: break-word;
+  transition: transform 0.1s;
 }
+.bubble:active { transform: scale(0.98); }
 .bubble.me {
   background: linear-gradient(135deg, var(--blue-500), var(--blue-600));
   color: #fff; border-bottom-right-radius: 4px;
-  box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+  box-shadow: 0 2px 10px rgba(37,99,235,0.28);
 }
 .bubble.other {
   background: var(--white); color: var(--gray-900);
   border: 1px solid var(--gray-200); border-bottom-left-radius: 4px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.06);
 }
-.bubble .sender { font-size: 0.7rem; font-weight: 700; color: var(--blue-400); margin-bottom: 3px; }
+.bubble .sender { font-size: 0.7rem; font-weight: 700; color: var(--blue-500); margin-bottom: 3px; }
 .bubble.me .sender { display: none; }
-.bubble .meta { font-size: 0.68rem; opacity: 0.65; margin-top: 4px; }
+.bubble .meta { font-size: 0.68rem; opacity: 0.6; margin-top: 4px; }
 .del-btn {
   background: none; border: none; cursor: pointer;
-  color: rgba(255,77,109,0.5); font-size: 0.7rem; padding: 2px 4px;
-  position: absolute; top: 4px; right: 4px;
-  opacity: 0; transition: opacity 0.15s;
+  color: rgba(255,77,109,0.6); font-size: 0.7rem; padding: 2px 5px;
+  position: absolute; top: 3px; right: 3px;
+  opacity: 0; transition: opacity 0.15s; border-radius: 4px;
 }
 .bubble:hover .del-btn { opacity: 1; }
+.del-btn:hover { background: rgba(255,77,109,0.1); }
+
+.chat-avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  color: #fff; font-weight: 700; font-size: 0.72rem;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+  overflow: hidden;
+}
+.chat-avatar img { width:100%; height:100%; object-fit:cover; }
+
+.day-divider {
+  text-align: center; font-size: 0.72rem; color: var(--gray-400);
+  font-weight: 600; margin: 0.5rem 0;
+  display: flex; align-items: center; gap: 10px;
+}
+.day-divider::before, .day-divider::after {
+  content:''; flex:1; height:1px; background:var(--gray-200);
+}
 
 .chat-input-bar {
   padding: 0.9rem 1.25rem; background: var(--white);
@@ -73,85 +97,79 @@
   color: var(--gray-900); font-family: inherit; font-size: 0.9rem;
   outline: none; transition: all 0.15s;
 }
-.chat-input:focus { border-color: var(--blue-400); background: var(--white); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.chat-input:focus {
+  border-color: var(--blue-400); background: var(--white);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+}
 .send-btn {
   width: 44px; height: 44px; border-radius: 50%;
   background: linear-gradient(135deg, var(--blue-500), var(--blue-600));
   color: #fff; border: none; cursor: pointer; font-size: 1rem;
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 8px rgba(37,99,235,0.3); transition: all 0.15s; flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(37,99,235,0.35);
+  transition: all 0.15s; flex-shrink: 0;
 }
-.send-btn:hover { transform: scale(1.08); box-shadow: 0 4px 12px rgba(37,99,235,0.4); }
-.send-btn:active { transform: scale(0.95); }
+.send-btn:hover { transform: scale(1.08); }
+.send-btn:active { transform: scale(0.93); }
+.send-btn.sending { opacity: 0.6; pointer-events: none; }
+
 .clear-btn {
   width: 44px; height: 44px; border-radius: 50%;
-  background: var(--gray-100); color: var(--red); border: 1.5px solid var(--gray-200);
-  cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center;
+  background: var(--gray-100); color: var(--red);
+  border: 1.5px solid var(--gray-200);
+  cursor: pointer; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
   transition: all 0.15s; flex-shrink: 0;
 }
 .clear-btn:hover { background: var(--red); color: #fff; border-color: var(--red); }
-.chat-avatar {
-  width: 32px; height: 32px; border-radius: 50%; color: #fff;
-  font-weight: 700; font-size: 0.75rem;
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.day-divider {
-  text-align: center; font-size: 0.72rem; color: var(--gray-400);
-  font-weight: 600; margin: 0.5rem 0;
-  display: flex; align-items: center; gap: 10px;
-}
-.day-divider::before, .day-divider::after { content:''; flex:1; height:1px; background:var(--gray-200); }
 
-/* Game banner */
 .game-banner {
   margin: 0.5rem 1.5rem 0;
   background: linear-gradient(135deg, var(--blue-800), var(--blue-600));
   border-radius: 12px; padding: 10px 16px;
-  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
-  animation: fadeIn 0.5s ease;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0; animation: slideDown 0.4s ease;
 }
+@keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
 .game-banner span { color: #fff; font-size: 0.85rem; font-weight: 600; }
 .game-banner a {
-  background: rgba(255,255,255,0.15); color: #fff;
+  background: rgba(255,255,255,0.18); color: #fff;
   padding: 5px 14px; border-radius: 20px; font-size: 0.8rem;
   font-weight: 600; text-decoration: none; transition: background 0.15s;
 }
-.game-banner a:hover { background: rgba(255,255,255,0.28); color:#fff; }
+.game-banner a:hover { background: rgba(255,255,255,0.3); color: #fff; }
 
-/* Toast notification */
 .notif-toast {
   position: fixed; bottom: 90px; right: 20px;
   background: var(--blue-900); color: #fff;
-  padding: 12px 18px; border-radius: 14px; font-size: 0.85rem; font-weight: 500;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  padding: 12px 16px; border-radius: 14px; font-size: 0.85rem; font-weight: 500;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.3);
   display: flex; align-items: center; gap: 10px;
-  z-index: 9999; transform: translateY(20px);
-  opacity: 0; transition: all 0.3s; max-width: 280px;
+  z-index: 9999; transform: translateX(120%);
+  opacity: 0; transition: all 0.35s cubic-bezier(.34,1.56,.64,1);
+  max-width: 280px; cursor: pointer;
 }
-.notif-toast.show { opacity: 1; transform: translateY(0); }
+.notif-toast.show { opacity: 1; transform: translateX(0); }
 .notif-av {
-  width: 32px; height: 32px; border-radius: 50%;
+  width: 34px; height: 34px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 0.75rem; flex-shrink: 0;
 }
 
-/* Typing indicator */
-.typing-wrap { display: flex; align-items: center; gap: 8px; margin-right: auto; opacity: 0; transition: opacity 0.3s; }
-.typing-wrap.show { opacity: 1; }
-.typing-dot { width:7px; height:7px; border-radius:50%; background:var(--gray-400); animation: typingBounce 1.2s infinite; }
-.typing-dot:nth-child(2){animation-delay:0.2s}
-.typing-dot:nth-child(3){animation-delay:0.4s}
-@keyframes typingBounce { 0%,80%,100%{transform:scale(0.8);opacity:0.5} 40%{transform:scale(1.1);opacity:1} }
-
-@keyframes fadeIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+.empty-state {
+  text-align:center; color:var(--gray-400);
+  margin: auto; padding: 3rem 0; animation: fadeUp 0.4s ease;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="chat-wrapper">
+
   <div class="chat-header">
     <div style="display:flex;align-items:center;gap:10px;">
-      <div style="width:40px;height:40px;background:linear-gradient(135deg,var(--blue-500),var(--blue-700));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;">💬</div>
+      <div style="width:40px;height:40px;background:linear-gradient(135deg,var(--blue-500),var(--blue-700));border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;box-shadow:0 2px 10px rgba(37,99,235,0.3);">💬</div>
       <div>
         <div style="font-weight:700;font-size:0.95rem;">Chat Room</div>
         <div style="font-size:0.75rem;color:var(--gray-400);display:flex;align-items:center;gap:4px;">
@@ -160,67 +178,82 @@
         </div>
       </div>
     </div>
-    <a href="/" class="btn btn-ghost btn-sm">← Back</a>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span style="font-size:0.75rem;color:var(--gray-400);" id="online-count"></span>
+      <a href="/" class="btn btn-ghost btn-sm">← Back</a>
+    </div>
   </div>
 
   <div class="game-banner">
-    <span>🐍 Bored waiting? Play Snake while you wait!</span>
+    <span>🐍 Bored? Play Snake!</span>
     <a href="/snake">Play Now →</a>
   </div>
 
   <div id="chat-box">
-    <div class="day-divider">Today</div>
-    <div class="typing-wrap" id="typing-wrap">
-      <div style="background:var(--white);border:1px solid var(--gray-200);border-radius:18px;padding:10px 14px;display:flex;gap:5px;">
-        <div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div>
-      </div>
-    </div>
+    <div class="day-divider" id="today-divider">Today</div>
   </div>
 
   <div class="chat-input-bar">
-    <input class="chat-input" type="text" id="msg-input" placeholder="Type a message…" autocomplete="off" maxlength="500">
-    <button class="send-btn" onclick="sendMessage()" title="Send">➤</button>
+    <input class="chat-input" type="text" id="msg-input"
+           placeholder="Type a message…" autocomplete="off" maxlength="500">
+    <button class="send-btn" id="send-btn" onclick="sendMessage()" title="Send">➤</button>
     {% if session.is_admin %}
     <button class="clear-btn" onclick="clearAll()" title="Clear all">🗑</button>
     {% endif %}
   </div>
 </div>
 
-<div class="notif-toast" id="notif-toast">
+<div class="notif-toast" id="notif-toast" onclick="this.classList.remove('show')">
   <div class="notif-av" id="notif-av"></div>
   <div>
-    <div id="notif-name" style="font-weight:700;font-size:0.8rem;"></div>
-    <div id="notif-msg" style="opacity:0.8;font-size:0.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;"></div>
+    <div id="notif-name" style="font-weight:700;font-size:0.8rem;margin-bottom:2px;"></div>
+    <div id="notif-msg" style="opacity:0.8;font-size:0.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;"></div>
   </div>
 </div>
 
 <script>
-const ME = "{{ session.user_name }}";
-const IS_ADMIN = {{ 'true' if session.is_admin else 'false' }};
-let lastMsgId = 0;
-let es = null;
+const ME        = "{{ session.user_name }}";
+const MY_EMAIL  = "{{ session.user_email }}";
+const IS_ADMIN  = {{ 'true' if session.is_admin else 'false' }};
 
-const input = document.getElementById('msg-input');
-input.addEventListener('keydown', e => { if (e.key==='Enter') sendMessage(); });
+let lastMsgId   = 0;
+let pollTimer   = null;
+let isPolling   = false;
+let failCount   = 0;
 
-// ── Avatar helpers ──
+const input     = document.getElementById('msg-input');
+const sendBtn   = document.getElementById('send-btn');
+const chatBox   = document.getElementById('chat-box');
+const dot       = document.getElementById('status-dot');
+const statusTxt = document.getElementById('status-text');
+
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }});
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+const COLORS = ['#2563eb','#0891b2','#059669','#d97706','#7c3aed','#db2777','#dc2626','#0d9488'];
 function avatarColor(name) {
-  const colors = ['#2563eb','#0891b2','#059669','#d97706','#dc2626','#7c3aed','#db2777'];
-  let h = 0; for (let c of name) h = (h*31 + c.charCodeAt(0)) % colors.length;
-  return colors[h];
+  let h = 0; for (let c of name) h = (h * 31 + c.charCodeAt(0)) % COLORS.length;
+  return COLORS[h];
 }
-function initials(name) { return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
-function nowTime() {
-  const d = new Date();
-  return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+function initials(name) {
+  return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+}
+function fmtTime(ts) {
+  if (!ts) { const d = new Date(); return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'); }
+  return ts.slice(11,16);
+}
+function setStatus(online) {
+  dot.className = 'live-dot' + (online ? '' : ' offline');
+  statusTxt.textContent = online ? 'Live' : 'Reconnecting…';
 }
 
-// ── Build bubble ──
-function makeBubble(m) {
-  const isMe = m.user_name === ME;
+// ── Build bubble ──────────────────────────────────────────────────────────────
+function makeBubble(m, optimistic) {
+  const isMe = (m.user_name === ME);
   const wrap = document.createElement('div');
   wrap.className = 'bubble-wrap ' + (isMe ? 'me' : 'other');
-  wrap.dataset.id = m.id || '';
+  if (m.id) wrap.dataset.id = m.id;
+  if (optimistic) wrap.dataset.optimistic = '1';
 
   if (!isMe) {
     const av = document.createElement('div');
@@ -235,168 +268,182 @@ function makeBubble(m) {
 
   if (!isMe) {
     const sender = document.createElement('div');
-    sender.className = 'sender'; sender.textContent = m.user_name;
+    sender.className = 'sender';
+    sender.textContent = m.user_name;
     bubble.appendChild(sender);
   }
 
   const text = document.createElement('div');
-  text.textContent = m.message; bubble.appendChild(text);
+  text.textContent = m.message;
+  bubble.appendChild(text);
 
   const meta = document.createElement('div');
   meta.className = 'meta';
-  meta.textContent = m.timestamp ? m.timestamp.slice(11,16) : nowTime();
+  meta.textContent = fmtTime(m.timestamp) + (isMe ? ' ✓' : '');
   bubble.appendChild(meta);
 
   if (IS_ADMIN && m.id) {
     const del = document.createElement('button');
     del.className = 'del-btn'; del.textContent = '✕';
-    del.onclick = () => deleteMsg(m.id); bubble.appendChild(del);
+    del.onclick = e => { e.stopPropagation(); deleteMsg(m.id); };
+    bubble.appendChild(del);
   }
 
   wrap.appendChild(bubble);
   return wrap;
 }
 
-// ── Append only new messages (no full re-render) ──
+// ── Render messages ───────────────────────────────────────────────────────────
 function appendMessages(msgs) {
-  const box = document.getElementById('chat-box');
-  const typing = document.getElementById('typing-wrap');
-  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+  const atBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 120;
 
   msgs.forEach(m => {
     if (document.querySelector(`.bubble-wrap[data-id="${m.id}"]`)) return;
-    const bubble = makeBubble(m);
-    box.insertBefore(bubble, typing);
-    if (m.id > lastMsgId) lastMsgId = m.id;
-    // Sound + toast for others' messages
-    if (m.user_name !== ME) {
-      playNotif();
-      showToast(m.user_name, m.message);
+
+    // Replace matching optimistic bubble
+    const optimistics = chatBox.querySelectorAll('[data-optimistic]');
+    let replaced = false;
+    optimistics.forEach(el => {
+      const txt = el.querySelector('.bubble div:not(.sender):not(.meta)');
+      if (txt && txt.textContent === m.message && !replaced) {
+        el.dataset.id = m.id; delete el.dataset.optimistic; replaced = true;
+      }
+    });
+
+    if (!replaced) {
+      const bubble = makeBubble(m, false);
+      chatBox.appendChild(bubble);
+      if (m.user_name !== ME) {
+        playNotif(); showToast(m.user_name, m.message);
+      }
     }
+
+    if (m.id > lastMsgId) lastMsgId = m.id;
   });
 
-  if (atBottom) box.scrollTop = box.scrollHeight;
+  if (atBottom) chatBox.scrollTop = chatBox.scrollHeight;
 }
 
-// ── Initial load ──
+// ── Initial load ──────────────────────────────────────────────────────────────
 async function loadInitial() {
   try {
     const r = await fetch('/api/messages');
     const msgs = await r.json();
-    if (msgs.length) {
-      lastMsgId = msgs[msgs.length-1].id;
-      const box = document.getElementById('chat-box');
-      const typing = document.getElementById('typing-wrap');
-      // clear placeholder
-      box.innerHTML = '<div class="day-divider">Today</div>';
-      const typingEl = document.createElement('div');
-      typingEl.className = 'typing-wrap'; typingEl.id = 'typing-wrap';
-      typingEl.innerHTML = '<div style="background:var(--white);border:1px solid var(--gray-200);border-radius:18px;padding:10px 14px;display:flex;gap:5px;"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>';
-      box.appendChild(typingEl);
-      msgs.forEach(m => {
-        if (m.id > lastMsgId) lastMsgId = m.id;
-        box.insertBefore(makeBubble(m), typingEl);
-      });
-      lastMsgId = msgs[msgs.length-1].id;
+    chatBox.innerHTML = '<div class="day-divider">Today</div>';
+
+    if (msgs.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.id = 'empty-state';
+      empty.innerHTML = '<div style="font-size:2.5rem;margin-bottom:0.75rem;">💬</div><div style="font-weight:600;">No messages yet</div><div style="font-size:0.8rem;margin-top:4px;">Be the first to say hello!</div>';
+      chatBox.appendChild(empty);
     } else {
-      const box = document.getElementById('chat-box');
-      box.innerHTML = '<div class="day-divider">Today</div><div style="text-align:center;color:var(--gray-400);margin:auto;font-size:0.9rem;padding:3rem 0;">💬<br><br>No messages yet<br><span style="font-size:0.8rem;">Be the first to say hello!</span></div>';
+      msgs.forEach(m => { chatBox.appendChild(makeBubble(m, false)); });
+      lastMsgId = msgs[msgs.length-1].id;
     }
-    box.scrollTop = box.scrollHeight;
-  } catch(e){}
+    chatBox.scrollTop = chatBox.scrollHeight;
+    setStatus(true);
+  } catch(e) { setStatus(false); }
 }
 
-// ── SSE Connection ──
-function connectSSE() {
-  if (es) es.close();
-  const dot = document.getElementById('status-dot');
-  const txt = document.getElementById('status-text');
-  dot.className = 'live-dot offline';
-  txt.textContent = 'Connecting…';
-
-  es = new EventSource('/api/stream');
-
-  es.onmessage = e => {
-    try {
-      const data = JSON.parse(e.data);
-      if (data.type === 'connected') {
-        dot.className = 'live-dot';
-        txt.textContent = 'Live';
-      } else if (data.type === 'messages') {
-        appendMessages(data.msgs);
-      } else if (data.type === 'reconnect') {
-        es.close(); connectSSE();
-      }
-    } catch(err){}
-  };
-
-  es.onerror = () => {
-    dot.className = 'live-dot offline';
-    txt.textContent = 'Reconnecting…';
-    es.close();
-    setTimeout(connectSSE, 3000);
-  };
+// ── Fast poll (1 second) ──────────────────────────────────────────────────────
+async function poll() {
+  if (isPolling) return;
+  isPolling = true;
+  try {
+    const r = await fetch(`/api/messages/since/${lastMsgId}`, {cache: 'no-store'});
+    if (!r.ok) throw new Error('bad response');
+    const msgs = await r.json();
+    failCount = 0;
+    setStatus(true);
+    if (msgs.length > 0) {
+      const empty = document.getElementById('empty-state');
+      if (empty) empty.remove();
+      appendMessages(msgs);
+    }
+  } catch(e) {
+    failCount++;
+    if (failCount >= 3) setStatus(false);
+  } finally {
+    isPolling = false;
+  }
 }
 
-// ── Send message ──
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(poll, 1000); // every 1 second
+}
+
+// ── Send ──────────────────────────────────────────────────────────────────────
 async function sendMessage() {
   const msg = input.value.trim();
   if (!msg) return;
   input.value = '';
+  sendBtn.classList.add('sending');
 
-  // Optimistic bubble (no id yet)
-  const box = document.getElementById('chat-box');
-  const typing = document.getElementById('typing-wrap');
-  const tempBubble = makeBubble({ user_name: ME, message: msg, timestamp: null, id: null });
-  box.insertBefore(tempBubble, typing);
-  box.scrollTop = box.scrollHeight;
+  // Optimistic bubble
+  const empty = document.getElementById('empty-state');
+  if (empty) empty.remove();
+  const optimistic = makeBubble({ user_name: ME, message: msg, timestamp: null, id: null }, true);
+  chatBox.appendChild(optimistic);
+  chatBox.scrollTop = chatBox.scrollHeight;
 
   try {
     const r = await fetch('/api/send', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({message: msg})
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg })
     });
     const data = await r.json();
-    if (data.id) tempBubble.dataset.id = data.id;
-  } catch(e){}
+    if (data.id) {
+      optimistic.dataset.id = data.id;
+      delete optimistic.dataset.optimistic;
+      lastMsgId = Math.max(lastMsgId, data.id);
+    }
+  } catch(e) {}
+
+  sendBtn.classList.remove('sending');
+  input.focus();
 }
 
 async function deleteMsg(id) {
   if (!confirm('Delete this message?')) return;
-  await fetch('/api/delete_message/'+id, {method:'POST'});
+  await fetch('/api/delete_message/' + id, { method: 'POST' });
   document.querySelector(`.bubble-wrap[data-id="${id}"]`)?.remove();
 }
 
 async function clearAll() {
   if (!confirm('Delete ALL messages?')) return;
-  await fetch('/api/clear_messages', {method:'POST'});
-  const box = document.getElementById('chat-box');
-  box.innerHTML = '<div class="day-divider">Today</div>';
+  await fetch('/api/clear_messages', { method: 'POST' });
+  chatBox.innerHTML = '<div class="day-divider">Today</div>';
+  const empty = document.createElement('div');
+  empty.className = 'empty-state'; empty.id = 'empty-state';
+  empty.innerHTML = '<div style="font-size:2.5rem;margin-bottom:0.75rem;">💬</div><div style="font-weight:600;">No messages yet</div>';
+  chatBox.appendChild(empty);
   lastMsgId = 0;
 }
 
-// ── Notification sound ──
+// ── Sound ─────────────────────────────────────────────────────────────────────
 function playNotif() {
   try {
-    const ctx = new (window.AudioContext||window.webkitAudioContext)();
-    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator();
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
     const g = ctx.createGain();
-    o1.connect(g); o2.connect(g); g.connect(ctx.destination);
-    o1.frequency.setValueAtTime(880, ctx.currentTime);
-    o1.frequency.setValueAtTime(1100, ctx.currentTime+0.1);
-    o2.frequency.setValueAtTime(660, ctx.currentTime);
-    g.gain.setValueAtTime(0.15, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.4);
-    o1.start(); o2.start();
-    o1.stop(ctx.currentTime+0.4); o2.stop(ctx.currentTime+0.4);
-  } catch(e){}
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.setValueAtTime(1100, ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
+    g.gain.setValueAtTime(0.12, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    o.start(); o.stop(ctx.currentTime + 0.35);
+  } catch(e) {}
 }
 
 let toastTimer = null;
 function showToast(name, msg) {
   const toast = document.getElementById('notif-toast');
-  const av = document.getElementById('notif-av');
-  av.textContent = initials(name); av.style.background = avatarColor(name);
+  const av    = document.getElementById('notif-av');
+  av.textContent = initials(name);
+  av.style.background = avatarColor(name);
   document.getElementById('notif-name').textContent = name;
   document.getElementById('notif-msg').textContent = msg;
   toast.classList.add('show');
@@ -404,7 +451,17 @@ function showToast(name, msg) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 4000);
 }
 
-// ── Boot ──
-loadInitial().then(() => connectSSE());
+// ── Boot ──────────────────────────────────────────────────────────────────────
+loadInitial().then(() => startPolling());
+
+// Pause polling when tab is hidden, resume when visible
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearInterval(pollTimer);
+  } else {
+    poll(); // immediate catch-up
+    startPolling();
+  }
+});
 </script>
 {% endblock %}
