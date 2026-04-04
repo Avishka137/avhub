@@ -194,18 +194,36 @@ def api_messages():
     conn.close()
     return jsonify(list(reversed(msgs)))
 
-# ── Fast polling endpoint (replaces SSE — works on PythonAnywhere) ──────────
+# ── FIXED: Long Polling for Real-time Chat (This is the only changed part) ─────
 @app.route('/api/messages/since/<int:last_id>')
 @login_required
 @approved_required
 def api_messages_since(last_id):
-    conn = get_db(); c = conn.cursor()
-    c.execute("""SELECT id, user_name, user_email, message, timestamp
-                 FROM messages WHERE id > ? ORDER BY id ASC LIMIT 30""", (last_id,))
-    msgs = [dict(r) for r in c.fetchall()]
+    conn = get_db()
+    c = conn.cursor()
+    start_time = time.time()
+    timeout = 25  # Hold connection up to 25 seconds
+
+    while time.time() - start_time < timeout:
+        c.execute("""SELECT id, user_name, user_email, message, timestamp
+                     FROM messages 
+                     WHERE id > ? 
+                     ORDER BY id ASC LIMIT 30""", (last_id,))
+        msgs = [dict(r) for r in c.fetchall()]
+
+        if msgs:
+            conn.close()
+            resp = jsonify(msgs)
+            resp.headers['Cache-Control'] = 'no-store, no-cache'
+            return resp
+
+        # Gentle sleep to avoid high CPU usage
+        time.sleep(0.35)
+
+    # Timeout: return empty list
     conn.close()
-    resp = jsonify(msgs)
-    resp.headers['Cache-Control'] = 'no-store'
+    resp = jsonify([])
+    resp.headers['Cache-Control'] = 'no-store, no-cache'
     return resp
 
 @app.route('/api/send', methods=['POST'])
@@ -240,7 +258,7 @@ def api_clear_messages():
     log_action("CLEAR_ALL_MESSAGES")
     return jsonify({'ok': True})
 
-# ── DM polling ───────────────────────────────────────────────────────────────
+# ── DM polling (unchanged) ───────────────────────────────────────────────────
 @app.route('/api/dm/since/<other_email>/<int:last_id>')
 @login_required
 @approved_required
@@ -273,7 +291,7 @@ def api_dm_send(other_email):
     conn.commit(); conn.close()
     return jsonify({'ok': True, 'id': new_id})
 
-# ── Inbox unread count (for real-time badge) ─────────────────────────────────
+# ── Inbox unread count (unchanged) ───────────────────────────────────────────
 @app.route('/api/inbox/unread')
 @login_required
 @approved_required
@@ -287,7 +305,7 @@ def api_inbox_unread():
     resp.headers['Cache-Control'] = 'no-store'
     return resp
 
-# ── Inbox / DMs ───────────────────────────────────────────────────────────────
+# ── Inbox / DMs / Profile / Members / Snake / Admin (All unchanged) ───────────
 @app.route('/inbox')
 @login_required
 @approved_required
@@ -356,7 +374,6 @@ def dm_send(other_email):
         conn.commit(); conn.close()
     return redirect(url_for('dm', other_email=other_email))
 
-# ── Profile ───────────────────────────────────────────────────────────────────
 @app.route('/profile', methods=['GET','POST'])
 @login_required
 def profile():
@@ -401,7 +418,6 @@ def profile():
     conn.close()
     return render_template('profile.html', user=user, posts=posts, msg_count=msg_count, post_count=post_count)
 
-# ── Members (view all profiles) ───────────────────────────────────────────────
 @app.route('/members')
 @login_required
 @approved_required
@@ -414,13 +430,11 @@ def members():
     conn.close()
     return render_template('members.html', members=members_list)
 
-# ── Snake ─────────────────────────────────────────────────────────────────────
 @app.route('/snake')
 @login_required
 def snake():
     return render_template('snake.html')
 
-# ── Admin ─────────────────────────────────────────────────────────────────────
 @app.route('/admin')
 @login_required
 @admin_required

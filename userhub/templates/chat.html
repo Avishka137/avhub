@@ -217,9 +217,9 @@ const MY_EMAIL  = "{{ session.user_email }}";
 const IS_ADMIN  = {{ 'true' if session.is_admin else 'false' }};
 
 let lastMsgId   = 0;
-let pollTimer   = null;
 let isPolling   = false;
 let failCount   = 0;
+let pollController = null;
 
 const input     = document.getElementById('msg-input');
 const sendBtn   = document.getElementById('send-btn');
@@ -227,7 +227,12 @@ const chatBox   = document.getElementById('chat-box');
 const dot       = document.getElementById('status-dot');
 const statusTxt = document.getElementById('status-text');
 
-input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }});
+input.addEventListener('keydown', e => { 
+    if (e.key === 'Enter' && !e.shiftKey) { 
+        e.preventDefault(); 
+        sendMessage(); 
+    }
+});
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const COLORS = ['#2563eb','#0891b2','#059669','#d97706','#7c3aed','#db2777','#dc2626','#0d9488'];
@@ -239,7 +244,10 @@ function initials(name) {
   return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
 }
 function fmtTime(ts) {
-  if (!ts) { const d = new Date(); return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0'); }
+  if (!ts) { 
+    const d = new Date(); 
+    return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0'); 
+  }
   return ts.slice(11,16);
 }
 function setStatus(online) {
@@ -306,7 +314,9 @@ function appendMessages(msgs) {
     optimistics.forEach(el => {
       const txt = el.querySelector('.bubble div:not(.sender):not(.meta)');
       if (txt && txt.textContent === m.message && !replaced) {
-        el.dataset.id = m.id; delete el.dataset.optimistic; replaced = true;
+        el.dataset.id = m.id; 
+        delete el.dataset.optimistic; 
+        replaced = true;
       }
     });
 
@@ -314,7 +324,8 @@ function appendMessages(msgs) {
       const bubble = makeBubble(m, false);
       chatBox.appendChild(bubble);
       if (m.user_name !== ME) {
-        playNotif(); showToast(m.user_name, m.message);
+        playNotif(); 
+        showToast(m.user_name, m.message);
       }
     }
 
@@ -329,7 +340,7 @@ async function loadInitial() {
   try {
     const r = await fetch('/api/messages');
     const msgs = await r.json();
-    chatBox.innerHTML = '<div class="day-divider">Today</div>';
+    chatBox.innerHTML = '<div class="day-divider" id="today-divider">Today</div>';
 
     if (msgs.length === 0) {
       const empty = document.createElement('div');
@@ -343,47 +354,56 @@ async function loadInitial() {
     }
     chatBox.scrollTop = chatBox.scrollHeight;
     setStatus(true);
-  } catch(e) { setStatus(false); }
+  } catch(e) { 
+    setStatus(false); 
+  }
 }
 
-// ── Fast poll (1 second) ──────────────────────────────────────────────────────
+// ── Long Polling (Main Fix for Real-time) ─────────────────────────────────────
 async function poll() {
   if (isPolling) return;
   isPolling = true;
+
   try {
-    const r = await fetch(`/api/messages/since/${lastMsgId}`, {cache: 'no-store'});
+    if (pollController) pollController.abort();
+    pollController = new AbortController();
+
+    const r = await fetch(`/api/messages/since/${lastMsgId}`, {
+      cache: 'no-store',
+      signal: pollController.signal
+    });
+
     if (!r.ok) throw new Error('bad response');
+
     const msgs = await r.json();
     failCount = 0;
     setStatus(true);
+
     if (msgs.length > 0) {
       const empty = document.getElementById('empty-state');
       if (empty) empty.remove();
       appendMessages(msgs);
     }
   } catch(e) {
+    if (e.name === 'AbortError') return;
     failCount++;
-    if (failCount >= 3) setStatus(false);
+    if (failCount >= 4) setStatus(false);
   } finally {
     isPolling = false;
+    setTimeout(poll, 20);   // Restart immediately for continuous long polling
   }
 }
 
-function startPolling() {
-  if (pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(poll, 1000); // every 1 second
-}
-
-// ── Send ──────────────────────────────────────────────────────────────────────
+// ── Send Message ──────────────────────────────────────────────────────────────
 async function sendMessage() {
   const msg = input.value.trim();
   if (!msg) return;
   input.value = '';
   sendBtn.classList.add('sending');
 
-  // Optimistic bubble
   const empty = document.getElementById('empty-state');
   if (empty) empty.remove();
+
   const optimistic = makeBubble({ user_name: ME, message: msg, timestamp: null, id: null }, true);
   chatBox.appendChild(optimistic);
   chatBox.scrollTop = chatBox.scrollHeight;
@@ -400,7 +420,9 @@ async function sendMessage() {
       delete optimistic.dataset.optimistic;
       lastMsgId = Math.max(lastMsgId, data.id);
     }
-  } catch(e) {}
+  } catch(e) {
+    console.error("Send failed", e);
+  }
 
   sendBtn.classList.remove('sending');
   input.focus();
@@ -423,7 +445,7 @@ async function clearAll() {
   lastMsgId = 0;
 }
 
-// ── Sound ─────────────────────────────────────────────────────────────────────
+// ── Sound & Toast ─────────────────────────────────────────────────────────────
 function playNotif() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -452,15 +474,16 @@ function showToast(name, msg) {
 }
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
-loadInitial().then(() => startPolling());
+loadInitial().then(() => {
+  poll();   // Start long polling
+});
 
 // Pause polling when tab is hidden, resume when visible
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    clearInterval(pollTimer);
+    if (pollController) pollController.abort();
   } else {
-    poll(); // immediate catch-up
-    startPolling();
+    poll();   // immediate catch-up
   }
 });
 </script>
