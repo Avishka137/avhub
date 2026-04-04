@@ -217,9 +217,8 @@ const MY_EMAIL  = "{{ session.user_email }}";
 const IS_ADMIN  = {{ 'true' if session.is_admin else 'false' }};
 
 let lastMsgId   = 0;
-let isPolling   = false;
+let pollTimer   = null;
 let failCount   = 0;
-let pollController = null;
 
 const input     = document.getElementById('msg-input');
 const sendBtn   = document.getElementById('send-btn');
@@ -308,7 +307,6 @@ function appendMessages(msgs) {
   msgs.forEach(m => {
     if (document.querySelector(`.bubble-wrap[data-id="${m.id}"]`)) return;
 
-    // Replace matching optimistic bubble
     const optimistics = chatBox.querySelectorAll('[data-optimistic]');
     let replaced = false;
     optimistics.forEach(el => {
@@ -359,20 +357,10 @@ async function loadInitial() {
   }
 }
 
-// ── Long Polling (Main Fix for Real-time) ─────────────────────────────────────
+// ── Reliable Short Polling (every 2.5 seconds) ───────────────────────────────
 async function poll() {
-  if (isPolling) return;
-  isPolling = true;
-
   try {
-    if (pollController) pollController.abort();
-    pollController = new AbortController();
-
-    const r = await fetch(`/api/messages/since/${lastMsgId}`, {
-      cache: 'no-store',
-      signal: pollController.signal
-    });
-
+    const r = await fetch(`/api/messages/since/${lastMsgId}`, { cache: 'no-store' });
     if (!r.ok) throw new Error('bad response');
 
     const msgs = await r.json();
@@ -385,13 +373,14 @@ async function poll() {
       appendMessages(msgs);
     }
   } catch(e) {
-    if (e.name === 'AbortError') return;
     failCount++;
-    if (failCount >= 4) setStatus(false);
-  } finally {
-    isPolling = false;
-    setTimeout(poll, 20);   // Restart immediately for continuous long polling
+    if (failCount >= 5) setStatus(false);
   }
+}
+
+function startPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(poll, 2500);   // Poll every 2.5 seconds
 }
 
 // ── Send Message ──────────────────────────────────────────────────────────────
@@ -420,9 +409,7 @@ async function sendMessage() {
       delete optimistic.dataset.optimistic;
       lastMsgId = Math.max(lastMsgId, data.id);
     }
-  } catch(e) {
-    console.error("Send failed", e);
-  }
+  } catch(e) {}
 
   sendBtn.classList.remove('sending');
   input.focus();
@@ -475,15 +462,16 @@ function showToast(name, msg) {
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
 loadInitial().then(() => {
-  poll();   // Start long polling
+  startPolling();
 });
 
-// Pause polling when tab is hidden, resume when visible
+// Pause polling when tab is hidden
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (pollController) pollController.abort();
+    if (pollTimer) clearInterval(pollTimer);
   } else {
-    poll();   // immediate catch-up
+    poll();           // catch up immediately
+    startPolling();
   }
 });
 </script>

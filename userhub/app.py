@@ -194,35 +194,17 @@ def api_messages():
     conn.close()
     return jsonify(list(reversed(msgs)))
 
-# ── FIXED: Long Polling for Real-time Chat (This is the only changed part) ─────
+# ── FIXED: Reliable Short Polling for PythonAnywhere ────────────────────────
 @app.route('/api/messages/since/<int:last_id>')
 @login_required
 @approved_required
 def api_messages_since(last_id):
-    conn = get_db()
-    c = conn.cursor()
-    start_time = time.time()
-    timeout = 25  # Hold connection up to 25 seconds
-
-    while time.time() - start_time < timeout:
-        c.execute("""SELECT id, user_name, user_email, message, timestamp
-                     FROM messages 
-                     WHERE id > ? 
-                     ORDER BY id ASC LIMIT 30""", (last_id,))
-        msgs = [dict(r) for r in c.fetchall()]
-
-        if msgs:
-            conn.close()
-            resp = jsonify(msgs)
-            resp.headers['Cache-Control'] = 'no-store, no-cache'
-            return resp
-
-        # Gentle sleep to avoid high CPU usage
-        time.sleep(0.35)
-
-    # Timeout: return empty list
+    conn = get_db(); c = conn.cursor()
+    c.execute("""SELECT id, user_name, user_email, message, timestamp
+                 FROM messages WHERE id > ? ORDER BY id ASC LIMIT 30""", (last_id,))
+    msgs = [dict(r) for r in c.fetchall()]
     conn.close()
-    resp = jsonify([])
+    resp = jsonify(msgs)
     resp.headers['Cache-Control'] = 'no-store, no-cache'
     return resp
 
